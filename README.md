@@ -11,9 +11,14 @@ Passwords are stored as PBKDF2-HMAC-SHA256 hashes in the plugin data directory.
 Players can only connect to backend servers after successful authentication.
 Unauthenticated players receive a reminder every 3 seconds: unregistered players are told to use `/register`, while registered players are told to use `/login`.
 
-After authentication, players are connected to the backend named by
-`destination-server` in `plugins/velocity-login/config.properties`. The default
-is `lobby`; change that value to the name of any registered backend server.
+Velocity plugins cannot create a true backend-less limbo server. Set
+`limbo-server` to a lightweight registered backend server (a dedicated
+auth-limbo server is recommended). Unauthenticated players are sent there and
+cannot transfer to other servers.
+
+After authentication, players are connected to `destination-server`. Both
+values are configured in `plugins/velocity-login/config.properties`. The
+defaults are `auth-limbo` and `lobby`.
 
 ## Build
 

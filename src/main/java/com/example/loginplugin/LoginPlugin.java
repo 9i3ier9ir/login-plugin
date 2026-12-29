@@ -5,6 +5,7 @@ import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.plugin.Plugin;
@@ -17,7 +18,6 @@ import java.nio.file.Path;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.time.Duration;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,7 +40,6 @@ public final class LoginPlugin {
   private final AccountStore accounts;
   private final PluginConfig config;
   private final Set<UUID> authenticated = ConcurrentHashMap.newKeySet();
-  private final Map<UUID, RegisteredServer> pendingServers = new ConcurrentHashMap<>();
 
   @Inject
   public LoginPlugin(ProxyServer proxy, Logger logger, @com.velocitypowered.api.plugin.annotation.DataDirectory Path dataDirectory) {
@@ -98,10 +97,17 @@ public final class LoginPlugin {
   }
 
   @Subscribe
+  public void onInitialServer(PlayerChooseInitialServerEvent event) {
+    proxy.getServer(config.limboServer()).ifPresent(event::setInitialServer);
+  }
+
+  @Subscribe
   public void onServerPreConnect(ServerPreConnectEvent event) {
     Player player = event.getPlayer();
-    if (!authenticated.contains(player.getUniqueId())) {
-      pendingServers.put(player.getUniqueId(), event.getOriginalServer());
+    String targetName = event.getOriginalServer().getServerInfo().getName();
+    boolean isLimbo =
+        targetName.equalsIgnoreCase(config.limboServer());
+    if (!authenticated.contains(player.getUniqueId()) && !isLimbo) {
       event.setResult(ServerPreConnectEvent.ServerResult.denied());
     }
   }
@@ -110,7 +116,6 @@ public final class LoginPlugin {
   public void onDisconnect(DisconnectEvent event) {
     UUID playerId = event.getPlayer().getUniqueId();
     authenticated.remove(playerId);
-    pendingServers.remove(playerId);
   }
 
   private final class RegisterCommand implements SimpleCommand {
@@ -187,7 +192,6 @@ public final class LoginPlugin {
   private void authenticate(Player player) {
     authenticated.add(player.getUniqueId());
     player.sendMessage(Component.text("Authentication successful.", NamedTextColor.GREEN));
-    pendingServers.remove(player.getUniqueId());
     RegisteredServer target = proxy.getServer(config.destinationServer()).orElse(null);
     if (target != null) {
       player.createConnectionRequest(target).fireAndForget();

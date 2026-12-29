@@ -10,6 +10,7 @@ import java.util.Properties;
 
 final class PluginConfig {
   private final Path file;
+  private String limboServer = "auth-limbo";
   private String destinationServer = "lobby";
 
   PluginConfig(Path file) {
@@ -19,6 +20,7 @@ final class PluginConfig {
   void load() throws IOException {
     if (!Files.exists(file)) {
       Properties defaults = new Properties();
+      defaults.setProperty("limbo-server", limboServer);
       defaults.setProperty("destination-server", destinationServer);
       try (OutputStream output =
           Files.newOutputStream(
@@ -37,6 +39,11 @@ final class PluginConfig {
     }
     destinationServer =
         properties.getProperty("destination-server", destinationServer).trim();
+    limboServer = properties.getProperty("limbo-server", limboServer).trim();
+  }
+
+  String limboServer() {
+    return limboServer;
   }
 
   String destinationServer() {

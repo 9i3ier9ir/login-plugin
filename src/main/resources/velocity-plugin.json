@@ -1,0 +1,10 @@
+{
+  "id": "velocity-login",
+  "name": "Velocity Login",
+  "version": "1.0.0",
+  "description": "Requires players to register or log in before connecting to backend servers.",
+  "authors": [
+    "Login Plugin"
+  ],
+  "main": "com.example.loginplugin.LoginPlugin"
+}

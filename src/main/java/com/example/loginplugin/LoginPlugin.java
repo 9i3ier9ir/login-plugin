@@ -5,7 +5,6 @@ import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
-import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.plugin.Plugin;
@@ -39,6 +38,7 @@ public final class LoginPlugin {
   private final Logger logger;
   private final Path dataDirectory;
   private final AccountStore accounts;
+  private final PluginConfig config;
   private final Set<UUID> authenticated = ConcurrentHashMap.newKeySet();
   private final Map<UUID, RegisteredServer> pendingServers = new ConcurrentHashMap<>();
 
@@ -48,6 +48,7 @@ public final class LoginPlugin {
     this.logger = logger;
     this.dataDirectory = dataDirectory;
     this.accounts = new AccountStore(dataDirectory.resolve("accounts"));
+    this.config = new PluginConfig(dataDirectory.resolve("config.properties"));
   }
 
   @Subscribe
@@ -55,6 +56,7 @@ public final class LoginPlugin {
     try {
       Files.createDirectories(dataDirectory);
       accounts.load();
+      config.load();
       registerCommands();
       startAuthenticationPrompts();
       proxy.getEventManager().register(this, this);
@@ -93,13 +95,6 @@ public final class LoginPlugin {
                       : Component.text("Please register with /register <password> <password>", NamedTextColor.YELLOW);
               player.sendMessage(message);
             });
-  }
-
-  @Subscribe
-  public void onInitialServer(PlayerChooseInitialServerEvent event) {
-    event.getInitialServer().ifPresent(
-        server -> pendingServers.put(event.getPlayer().getUniqueId(), server));
-    event.setInitialServer(null);
   }
 
   @Subscribe
@@ -192,14 +187,15 @@ public final class LoginPlugin {
   private void authenticate(Player player) {
     authenticated.add(player.getUniqueId());
     player.sendMessage(Component.text("Authentication successful.", NamedTextColor.GREEN));
-    RegisteredServer target = pendingServers.remove(player.getUniqueId());
-    if (target == null) {
-      target = proxy.getAllServers().stream().findFirst().orElse(null);
-    }
+    pendingServers.remove(player.getUniqueId());
+    RegisteredServer target = proxy.getServer(config.destinationServer()).orElse(null);
     if (target != null) {
       player.createConnectionRequest(target).fireAndForget();
     } else {
-      player.sendMessage(Component.text("No backend servers are available.", NamedTextColor.RED));
+      player.sendMessage(
+          Component.text(
+              "Configured server '" + config.destinationServer() + "' is unavailable.",
+              NamedTextColor.RED));
     }
   }
 }

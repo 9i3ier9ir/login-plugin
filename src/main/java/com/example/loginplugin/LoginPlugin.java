@@ -97,6 +97,8 @@ public final class LoginPlugin {
 
   @Subscribe
   public void onInitialServer(PlayerChooseInitialServerEvent event) {
+    event.getInitialServer().ifPresent(
+        server -> pendingServers.put(event.getPlayer().getUniqueId(), server));
     event.setInitialServer(null);
   }
 
